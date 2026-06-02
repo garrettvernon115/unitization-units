@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ohio Unitization &amp; Drilling Units Map</title>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Esri Leaflet -->
+<script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
+
+<style>
+  :root {
+    --eff: #00b3c8; --pen: #e6b800; --coi: #c800a0; --hdu: #ff7043;
+    --bg: #1f2733; --panel: #2a3441; --panel2: #333f4e;
+    --text: #e8edf2; --muted: #9fb0c0; --accent: #4ea8de;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; font-family: "Segoe UI", system-ui, sans-serif; }
+  #app { display: flex; height: 100%; }
+
+  #sidebar {
+    width: 340px; flex: 0 0 340px; background: var(--bg); color: var(--text);
+    overflow-y: auto; display: flex; flex-direction: column;
+  }
+  #sidebar header { padding: 16px 18px; background: var(--panel); border-bottom: 1px solid #000; position: sticky; top: 0; z-index: 5; }
+  #sidebar header h1 { font-size: 16px; margin: 0 0 4px; }
+  #sidebar header p { font-size: 11.5px; margin: 0; color: var(--muted); line-height: 1.4; }
+
+  .section { padding: 13px 18px; border-bottom: 1px solid #1a212b; }
+  .section > h2, details > summary {
+    font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 10px; font-weight: 700;
+  }
+  details { margin: 0; }
+  details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; margin-bottom: 0; }
+  details[open] > summary { margin-bottom: 10px; }
+  details > summary::before { content: "▸"; font-size: 10px; transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+
+  label.row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; cursor: pointer; }
+  label.row input { accent-color: var(--accent); }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255,255,255,.4); flex: 0 0 14px; }
+
+  select, input[type="text"] {
+    width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid #44505f;
+    background: var(--panel2); color: var(--text); font-size: 13px; margin-bottom: 10px;
+  }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  .field-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; display:block; }
+
+  button {
+    border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;
+    background: var(--accent); color: #06121d; padding: 9px;
+  }
+  button:hover { filter: brightness(1.08); }
+  button.ghost { background: var(--panel2); color: var(--text); border: 1px solid #44505f; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; }
+
+  #count { font-size: 13px; background: var(--panel2); padding: 8px 10px; border-radius: 6px; text-align: center; }
+  #count b { color: var(--accent); font-size: 15px; }
+
+  .legend-item { display:flex; align-items:center; gap:8px; font-size:12.5px; margin:5px 0; }
+  .loading { color: var(--muted); font-style: italic; }
+
+  /* charts */
+  .chart h3 { font-size: 11.5px; color: var(--text); margin: 12px 0 6px; font-weight: 600; }
+  .bar-row { display: grid; grid-template-columns: 88px 1fr 42px; align-items: center; gap: 6px; margin: 3px 0; font-size: 11.5px; }
+  .bar-row .lbl { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { background: #1a212b; border-radius: 4px; height: 14px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; }
+  .bar-row .val { text-align: right; color: var(--text); }
+  .stat-total { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .stat-total b { color: var(--text); }
+
+  #map { flex: 1; }
+  .leaflet-popup-content { font-size: 13px; line-height: 1.5; }
+  .leaflet-popup-content h3 { margin: 0 0 6px; font-size: 14px; }
+  .leaflet-popup-content table td { padding: 1px 6px 1px 0; vertical-align: top; }
+  .leaflet-popup-content td.k { color: #555; white-space: nowrap; }
+  .badge { display:inline-block; padding:1px 7px; border-radius:10px; color:#fff; font-size:11px; font-weight:600; }
+  .hdu-count { color: var(--accent); font-weight: 600; }
+
+  .geo-results { font-size: 12px; color: var(--muted); margin-top: -4px; }
+
+  @media (max-width: 700px) {
+    #app { flex-direction: column; }
+    #sidebar { width: 100%; flex: 0 0 auto; max-height: 48%; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <header>
+      <h1>Ohio Unitization &amp; Drilling Units</h1>
+      <p>Live data from ODNR Division of Oil &amp; Gas Resources Management. Updated daily.</p>
+      <p style="margin-top:6px"><a href="unitization-table.html" style="color:var(--accent);text-decoration:none">View data table &rarr;</a></p>
+    </header>
+
+    <div class="section">
+      <h2>Find a place</h2>
+      <input type="text" id="geo-search" placeholder="County, city, or address (Ohio)" />
+      <div class="geo-results" id="geo-results"></div>
+    </div>
+
+    <div class="section">
+      <h2>Layers</h2>
+      <label class="row"><input type="checkbox" id="lyr-unit" checked> Unitizations</label>
+      <label class="row"><input type="checkbox" id="lyr-hdu"> Horizontal Drilling Units
+        <span class="swatch" style="background:var(--hdu)"></span></label>
+    </div>
+
+    <div class="section">
+      <h2>Filter Unitizations</h2>
+      <span class="field-label">Search (name or order #)</span>
+      <input type="text" id="f-search" placeholder="e.g. Bowerston or 2023-91" />
+      <span class="field-label">Formation</span>
+      <select id="f-formation">
+        <option value="">All formations</option>
+        <option value="Utica">Utica</option>
+        <option value="Marcellus">Marcellus</option>
+      </select>
+      <span class="field-label">Status</span>
+      <select id="f-status">
+        <option value="">All statuses</option>
+        <option value="EFF">Effective</option>
+        <option value="PEN">Pending</option>
+        <option value="COI">Chief's Order Issued</option>
+      </select>
+      <span class="field-label">Company</span>
+      <select id="f-company"><option value="">All companies</option></select>
+      <button class="ghost" id="reset" style="width:100%">Reset filters</button>
+    </div>
+
+    <div class="section">
+      <details>
+        <summary>Filter Drilling Units</summary>
+        <span class="field-label">Search (API well # or pad #)</span>
+        <input type="text" id="h-search" placeholder="e.g. 34019 or a pad number" />
+        <p style="font-size:11px;color:var(--muted);margin:0">Turn on the Drilling Units layer above to see results.</p>
+      </details>
+    </div>
+
+    <div class="section">
+      <h2>Showing</h2>
+      <div id="count" class="loading">Loading…</div>
+    </div>
+
+    <div class="section">
+      <details open>
+        <summary>Statistics (filtered)</summary>
+        <div id="charts" class="chart"><span class="loading">Loading…</span></div>
+      </details>
+    </div>
+
+    <div class="section">
+      <h2>Export filtered unitizations</h2>
+      <div class="btn-row">
+        <button id="exp-csv">CSV</button>
+        <button id="exp-geojson">GeoJSON</button>
+      </div>
+      <div id="exp-status" style="font-size:11.5px;color:var(--muted);margin-top:8px;min-height:14px"></div>
+    </div>
+
+    <div class="section">
+      <h2>Legend — Unitization Status</h2>
+      <div class="legend-item"><span class="swatch" style="background:var(--eff)"></span> Effective (EFF)</div>
+      <div class="legend-item"><span class="swatch" style="background:var(--pen)"></span> Pending (PEN)</div>
+      <div class="legend-item"><span class="swatch" style="background:var(--coi)"></span> Chief's Order Issued (COI)</div>
+    </div>
+  </div>
+
+  <div id="map"></div>
+</div>
+
+<script>
+const SERVICE = "https://services5.arcgis.com/ajRlmtxbNBjZggOT/arcgis/rest/services/Unitization_DrillingUnits_AGOL_Hosted/FeatureServer";
+const UNIT_URL = SERVICE + "/0";
+const HDU_URL  = SERVICE + "/1";
+const STATUS = {
+  EFF: { color: "#00b3c8", label: "Effective" },
+  PEN: { color: "#e6b800", label: "Pending" },
+  COI: { color: "#c800a0", label: "Chief's Order Issued" }
+};
+
+// ---------- Map & basemaps ----------
+const map = L.map("map", { center: [40.1, -81.4], zoom: 8 });
+const osm = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+  attribution: '&copy; OpenStreetMap, &copy; CARTO', maxZoom: 19
+}).addTo(map);
+const imagery = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  { attribution: "Esri, Maxar, Earthstar Geographics", maxZoom: 19 });
+L.control.layers({ "Streets": osm, "Satellite": imagery }, null, { position: "topright" }).addTo(map);
+
+// ---------- helpers ----------
+function esc(v){ return v==null?"":String(v).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function acres(sqft){ return sqft?(sqft/43560).toLocaleString(undefined,{maximumFractionDigits:0}):"—"; }
+function fmtDate(ms){ return ms?new Date(ms).toLocaleDateString():"—"; }
+function sqlQuote(v){ return "'"+String(v).replace(/'/g,"''")+"'"; }
+function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a),ms); }; }
+
+// ---------- Unitizations layer ----------
+const unitStyle = f => {
+  const s = STATUS[f.properties.status] || { color:"#888" };
+  return { color:"#5a6b7a", weight:1, fillColor:s.color, fillOpacity:0.55 };
+};
+const unitLayer = L.esri.featureLayer({ url: UNIT_URL, style: unitStyle, precision: 6 }).addTo(map);
+
+unitLayer.bindPopup(function(layer){
+  const p = layer.feature.properties;
+  const s = STATUS[p.status] || { color:"#888", label:p.status };
+  return `<h3>${esc(p.unit_name)||"Unnamed unit"}</h3>
+    <table>
+      <tr><td class="k">Order&nbsp;#</td><td>${esc(p.OrderNo)}</td></tr>
+      <tr><td class="k">Company</td><td>${esc(p.company)}</td></tr>
+      <tr><td class="k">Formation</td><td>${esc(p.formation)}</td></tr>
+      <tr><td class="k">Status</td><td><span class="badge" style="background:${s.color}">${esc(s.label)}</span></td></tr>
+      <tr><td class="k">Acres</td><td>~${acres(p.Shape__Area)}</td></tr>
+      <tr><td class="k">Drilling units inside</td><td class="hdu-count" data-oid="${p.OBJECTID}">counting…</td></tr>
+      <tr><td class="k">Updated</td><td>${fmtDate(p.edit_date)}</td></tr>
+    </table>`;
+});
+
+// Spatial join: count drilling units intersecting the clicked unitization
+unitLayer.on("click", e => {
+  const f = e.layer && e.layer.feature;
+  if (!f) return;
+  L.esri.query({ url: HDU_URL }).intersects(e.layer).count((err, n) => {
+    const cell = document.querySelector('.hdu-count[data-oid="' + f.properties.OBJECTID + '"]');
+    if (cell) cell.textContent = err ? "n/a" : n;
+  });
+});
+
+// ---------- Horizontal Drilling Units layer ----------
+const hduLayer = L.esri.featureLayer({
+  url: HDU_URL,
+  style: { color:"#ff7043", weight:1, fillColor:"#ff7043", fillOpacity:0.25 },
+  precision: 6
+});
+hduLayer.bindPopup(function(layer){
+  const p = layer.feature.properties;
+  return `<h3>Horizontal Drilling Unit</h3>
+    <table>
+      <tr><td class="k">Pad #</td><td>${esc(p.PADAUTO)}</td></tr>
+      <tr><td class="k">API well #</td><td>${esc(p.API_WELLNO)}</td></tr>
+      <tr><td class="k">Acres</td><td>~${acres(p.Shape__Area)}</td></tr>
+      <tr><td class="k">Updated</td><td>${fmtDate(p.edit_date)}</td></tr>
+    </table>`;
+});
+
+// ---------- Layer toggles ----------
+document.getElementById("lyr-unit").addEventListener("change", e =>
+  e.target.checked ? unitLayer.addTo(map) : map.removeLayer(unitLayer));
+document.getElementById("lyr-hdu").addEventListener("change", e =>
+  e.target.checked ? hduLayer.addTo(map) : map.removeLayer(hduLayer));
+
+// ---------- Unitization filters ----------
+const els = {
+  search: document.getElementById("f-search"),
+  formation: document.getElementById("f-formation"),
+  status: document.getElementById("f-status"),
+  company: document.getElementById("f-company"),
+  count: document.getElementById("count")
+};
+
+function buildWhere(){
+  const parts = [];
+  if (els.formation.value) parts.push("formation = " + sqlQuote(els.formation.value));
+  if (els.status.value)    parts.push("status = " + sqlQuote(els.status.value));
+  if (els.company.value)   parts.push("company = " + sqlQuote(els.company.value));
+  const term = els.search.value.trim().replace(/'/g,"''");
+  if (term) parts.push(`(UPPER(unit_name) LIKE UPPER('%${term}%') OR OrderNo LIKE '%${term}%')`);
+  return parts.length ? parts.join(" AND ") : "1=1";
+}
+
+let countTimer;
+function applyFilters(){
+  const where = buildWhere();
+  unitLayer.setWhere(where);
+  els.count.classList.add("loading");
+  els.count.textContent = "Counting…";
+  clearTimeout(countTimer);
+  countTimer = setTimeout(() => {
+    unitLayer.query().where(where).count((err,n) => {
+      els.count.classList.remove("loading");
+      els.count.innerHTML = err ? "Count unavailable"
+        : `<b>${n.toLocaleString()}</b> unitization${n===1?"":"s"}`;
+    });
+    updateStats(where);
+  }, 250);
+}
+
+els.search.addEventListener("input", debounce(applyFilters, 350));
+els.formation.addEventListener("change", applyFilters);
+els.status.addEventListener("change", applyFilters);
+els.company.addEventListener("change", applyFilters);
+document.getElementById("reset").addEventListener("click", () => {
+  els.search.value=""; els.formation.value=""; els.status.value=""; els.company.value="";
+  applyFilters();
+});
+
+// ---------- Drilling-unit filter ----------
+const hSearch = document.getElementById("h-search");
+hSearch.addEventListener("input", debounce(() => {
+  const t = hSearch.value.trim().replace(/'/g,"''");
+  hduLayer.setWhere(t ? `(API_WELLNO LIKE '%${t}%' OR CAST(PADAUTO AS VARCHAR(50)) LIKE '%${t}%')` : "1=1");
+}, 350));
+
+// ---------- Company dropdown ----------
+fetch(UNIT_URL + "/query?where=1%3D1&outFields=company&returnDistinctValues=true&returnGeometry=false&orderByFields=company&f=json")
+  .then(r=>r.json())
+  .then(d => (d.features||[]).map(f=>f.attributes.company).filter(c=>c&&c.trim())
+    .forEach(c => { const o=document.createElement("option"); o.value=c; o.textContent=c; els.company.appendChild(o); }))
+  .catch(()=>{});
+
+// ---------- Statistics (group-by queries against the live service) ----------
+const chartsEl = document.getElementById("charts");
+function statQuery(where, groupField){
+  const outStats = [
+    { statisticType:"count", onStatisticField:"OBJECTID", outStatisticFieldName:"cnt" },
+    { statisticType:"sum",   onStatisticField:"Shape__Area", outStatisticFieldName:"area" }
+  ];
+  const u = UNIT_URL + "/query?f=json&returnGeometry=false"
+    + "&where=" + encodeURIComponent(where)
+    + "&groupByFieldsForStatistics=" + encodeURIComponent(groupField)
+    + "&outStatistics=" + encodeURIComponent(JSON.stringify(outStats))
+    + "&orderByFields=" + encodeURIComponent("cnt DESC");
+  return fetch(u).then(r=>r.json()).then(d => (d.features||[]).map(f=>({
+    key: f.attributes[groupField], cnt: f.attributes.cnt, area: f.attributes.area
+  })));
+}
+function bars(title, rows, colorFn, max){
+  if (!rows.length) return "";
+  let h = `<h3>${esc(title)}</h3>`;
+  rows.forEach(r => {
+    const pct = max ? Math.max(2, Math.round(r.cnt/max*100)) : 0;
+    const lbl = r.key==null||r.key===""?"(blank)":r.key;
+    h += `<div class="bar-row"><span class="lbl" title="${esc(lbl)}">${esc(lbl)}</span>`
+       + `<span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:${colorFn(r.key)}"></span></span>`
+       + `<span class="val">${r.cnt.toLocaleString()}</span></div>`;
+  });
+  return h;
+}
+let statSeq = 0;
+function updateStats(where){
+  const seq = ++statSeq;
+  chartsEl.innerHTML = '<span class="loading">Loading…</span>';
+  Promise.all([ statQuery(where,"status"), statQuery(where,"formation"), statQuery(where,"company") ])
+    .then(([byStatus, byForm, byCompany]) => {
+      if (seq !== statSeq) return; // stale
+      const totalArea = byStatus.reduce((s,r)=>s+(r.area||0),0);
+      const totalCnt  = byStatus.reduce((s,r)=>s+(r.cnt||0),0);
+      const top = byCompany.slice(0,10);
+      const maxS = Math.max(...byStatus.map(r=>r.cnt),1);
+      const maxF = Math.max(...byForm.map(r=>r.cnt),1);
+      const maxC = Math.max(...top.map(r=>r.cnt),1);
+      let html = bars("By status", byStatus, k => (STATUS[k]&&STATUS[k].color)||"#888", maxS);
+      html += bars("By formation", byForm, ()=> "#4ea8de", maxF);
+      html += bars("Top companies", top, ()=> "#7e57c2", maxC);
+      html += `<div class="stat-total"><b>${totalCnt.toLocaleString()}</b> units · `
+            + `<b>~${(totalArea/43560).toLocaleString(undefined,{maximumFractionDigits:0})}</b> acres total</div>`;
+      chartsEl.innerHTML = html || '<span class="loading">No matching records.</span>';
+    })
+    .catch(() => { if (seq===statSeq) chartsEl.innerHTML = '<span class="loading">Statistics unavailable.</span>'; });
+}
+
+// ---------- Export (CSV / GeoJSON of current filtered set) ----------
+const expStatus = document.getElementById("exp-status");
+function download(filename, text, type){
+  const blob = new Blob([text], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+async function fetchAll(format){ // format: "json" | "geojson"
+  const where = buildWhere(); const page = 2000; let offset = 0; let out = [];
+  while (true) {
+    const u = UNIT_URL + "/query?f=" + format + "&outFields=*&returnGeometry="
+      + (format==="geojson"?"true":"false") + (format==="geojson"?"&outSR=4326":"")
+      + "&where=" + encodeURIComponent(where)
+      + "&resultRecordCount=" + page + "&resultOffset=" + offset;
+    const d = await fetch(u).then(r=>r.json());
+    const feats = d.features || [];
+    out = out.concat(feats);
+    if (feats.length < page || !d.exceededTransferLimit) break;
+    offset += page;
+  }
+  return out;
+}
+const CSV_COLS = ["OrderNo","unit_name","company","status","formation","Shape__Area","create_date","edit_date"];
+document.getElementById("exp-csv").addEventListener("click", async () => {
+  expStatus.textContent = "Preparing CSV…";
+  try {
+    const feats = await fetchAll("json");
+    const esc = v => { v = v==null?"":String(v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+    const header = [...CSV_COLS, "acres"].join(",");
+    const lines = feats.map(f => {
+      const a = f.attributes;
+      const row = CSV_COLS.map(c => {
+        if (c==="create_date"||c==="edit_date") return esc(a[c]?new Date(a[c]).toISOString().slice(0,10):"");
+        return esc(a[c]);
+      });
+      row.push(a.Shape__Area ? Math.round(a.Shape__Area/43560) : "");
+      return row.join(",");
+    });
+    download("unitizations_filtered.csv", header+"\n"+lines.join("\n"), "text/csv");
+    expStatus.textContent = feats.length + " rows exported.";
+  } catch(e){ expStatus.textContent = "Export failed."; }
+});
+document.getElementById("exp-geojson").addEventListener("click", async () => {
+  expStatus.textContent = "Preparing GeoJSON…";
+  try {
+    const feats = await fetchAll("geojson");
+    download("unitizations_filtered.geojson",
+      JSON.stringify({ type:"FeatureCollection", features: feats }), "application/geo+json");
+    expStatus.textContent = feats.length + " features exported.";
+  } catch(e){ expStatus.textContent = "Export failed."; }
+});
+
+// ---------- Place / county geocoder (Nominatim, keyless) ----------
+const geoInput = document.getElementById("geo-search");
+const geoResults = document.getElementById("geo-results");
+let geoMarker;
+geoInput.addEventListener("keydown", e => { if (e.key === "Enter") runGeocode(); });
+geoInput.addEventListener("input", debounce(runGeocode, 600));
+function runGeocode(){
+  const q = geoInput.value.trim();
+  if (q.length < 3) { geoResults.textContent = ""; return; }
+  geoResults.textContent = "Searching…";
+  const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us"
+    + "&state=Ohio&q=" + encodeURIComponent(q);
+  fetch(url, { headers: { "Accept-Language": "en" } })
+    .then(r=>r.json())
+    .then(res => {
+      if (!res.length) { geoResults.textContent = "No match found."; return; }
+      const m = res[0];
+      const bb = m.boundingbox; // [south, north, west, east]
+      if (bb) map.fitBounds([[+bb[0],+bb[2]],[+bb[1],+bb[3]]]);
+      else map.setView([+m.lat,+m.lon], 12);
+      if (geoMarker) map.removeLayer(geoMarker);
+      geoMarker = L.marker([+m.lat,+m.lon]).addTo(map).bindPopup(esc(m.display_name)).openPopup();
+      geoResults.textContent = m.display_name;
+    })
+    .catch(()=> geoResults.textContent = "Search unavailable.");
+}
+
+// ---------- Initial load ----------
+unitLayer.once("load", () => {
+  unitLayer.query().bounds((err, bounds) => { if (!err && bounds) map.fitBounds(bounds); });
+});
+applyFilters();
+</script>
+</body>
+</html>

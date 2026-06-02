@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ohio Unitization &amp; Drilling Units</title>
+<style>
+  :root { --arc-blue:#1c89c9; --ink:#243240; --muted:#5e6b78; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font-family:"Segoe UI",system-ui,sans-serif; color:var(--ink);
+    background:linear-gradient(160deg,#eaf3fa 0%,#f6f9fc 60%,#fff 100%); }
+  .page { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px 20px; }
+  .card { max-width:680px; width:100%; background:#fff; border-radius:14px; box-shadow:0 10px 40px rgba(20,60,90,.12);
+    padding:40px 40px 34px; }
+  .badge { display:inline-block; background:var(--arc-blue); color:#fff; font-size:11px; letter-spacing:.08em;
+    text-transform:uppercase; padding:4px 10px; border-radius:20px; font-weight:600; }
+  h1 { font-size:28px; margin:16px 0 8px; }
+  .lead { color:var(--muted); font-size:15px; line-height:1.5; margin:0 0 28px; }
+  .choices { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  a.tile { display:block; text-decoration:none; color:inherit; border:1px solid #dce6ee; border-radius:11px;
+    padding:22px 20px; transition:.15s; background:#fbfdff; }
+  a.tile:hover { border-color:var(--arc-blue); box-shadow:0 6px 20px rgba(28,137,201,.16); transform:translateY(-2px); }
+  a.tile .ico { font-size:30px; }
+  a.tile h2 { font-size:17px; margin:10px 0 4px; }
+  a.tile p { font-size:13px; color:var(--muted); margin:0; line-height:1.45; }
+  .foot { margin-top:26px; font-size:12.5px; color:var(--muted); line-height:1.5; border-top:1px solid #eef3f7; padding-top:18px; }
+  .foot a { color:var(--arc-blue); text-decoration:none; }
+  .foot a:hover { text-decoration:underline; }
+  @media (max-width:540px){ .choices{ grid-template-columns:1fr; } .card{ padding:28px 22px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="card">
+    <span class="badge">Ohio ODNR · Oil &amp; Gas</span>
+    <h1>Unitization &amp; Drilling Units</h1>
+    <p class="lead">Explore Ohio oil &amp; gas unitization boundaries and horizontal drilling units.
+      Live data from the Ohio Department of Natural Resources, Division of Oil &amp; Gas Resources
+      Management — updated daily.</p>
+
+    <div class="choices">
+      <a class="tile" href="unitization-map.html">
+        <div class="ico">🗺️</div>
+        <h2>Interactive Map</h2>
+        <p>Browse units on the map, filter by status, formation, or company, view statistics, and export data.</p>
+      </a>
+      <a class="tile" href="unitization-table.html">
+        <div class="ico">📋</div>
+        <h2>Data Table</h2>
+        <p>Sort, search, and filter all records in a spreadsheet-style table, with CSV export.</p>
+      </a>
+    </div>
+
+    <div class="foot">
+      Data source:
+      <a href="https://www.arcgis.com/home/item.html?id=074759c8eb1c4327908b3484644fb860" target="_blank" rel="noopener">ODNR Unitization Drilling Units</a>
+      (public ArcGIS feature service). This tool is read-only and reflects the live published data.
+      An internet connection is required.
+    </div>
+  </div>
+</div>
+</body>
+</html>
