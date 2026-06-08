@@ -24,7 +24,7 @@ The app queries ODNR's public ArcGIS feature service at runtime, so it always re
 
 ## Demo
 
-**Live Site:** https://garrettvernon115.github.io/unitization-units/
+**Live Site:** https://garrettvernon115.github.io/Ohio-Unitization-Drilling-Units/
 
 **Portfolio:** [GarrettV.com](https://garrettv.com)
 
@@ -89,8 +89,8 @@ This application is read-only — it displays the live published data and never 
 ### Clone Repository
 
 ```bash
-git clone https://github.com/garrettvernon115/unitization-units.git
-cd unitization-units
+git clone https://github.com/garrettvernon115/Ohio-Unitization-Drilling-Units.git
+cd Ohio-Unitization-Drilling-Units
 ```
 
 ### Open Directly
